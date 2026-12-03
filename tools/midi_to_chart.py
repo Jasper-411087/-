@@ -28,8 +28,8 @@ import sys
 #   hold_min    音長超過即為 Hold；jack_level 段落強度超過此值才放對拍（左 2 右 2）
 PHASES = {
     1: dict(min_gap=0.25, calm=1.6, climax=0.7, max_chord=1, chord_level=2.0, chord_every=999, hold_min=999, jack_level=2.0, boss=200),
-    2: dict(min_gap=0.19, calm=1.35, climax=0.7, max_chord=3, chord_level=0.40, chord_every=0.7, hold_min=0.60, jack_level=2.0, boss=400),
-    3: dict(min_gap=0.16, calm=0.95, climax=0.78, max_chord=4, chord_level=0.20, chord_every=0.7, hold_min=0.55, jack_level=0.55, boss=700),
+    2: dict(vary=True, min_gap=0.19, calm=1.35, climax=0.7, max_chord=3, chord_level=0.40, chord_every=0.7, hold_min=0.60, jack_level=2.0, boss=400),
+    3: dict(vary=True, min_gap=0.16, calm=0.95, climax=0.78, roll=True, max_chord=4, chord_level=0.20, chord_every=0.7, hold_min=0.55, jack_level=0.55, boss=700),
 }
 WINDOW = 2.0  # 計算段落強度的前後視窗（秒）
 GROUP_EPS = 0.035  # 這個時間內的音視為同時（和弦）
@@ -170,6 +170,17 @@ def intensity(groups, notes):
 
 
 LEFT, RIGHT = (0, 1), (2, 3)
+QUAD_EVERY = 2.5    # 四押最短間隔（秒），避免連續全押變成「亂按就過」
+TRIPLE_EVERY = 1.0  # 三押最短間隔（秒）
+CHORD_RUN_MAX = 4   # 連續多押最多幾次，之後至少插入一個單押
+TWO_SHAPES = [[0, 2], [1, 3], [0, 3], [1, 2]]  # 雙押輪替的形狀（左右手各一）
+# 單押出現「同兩軌來回」太久時，換一種軌道對應，讓手型有變化
+LANE_PERMS = [[0, 1, 2, 3], [1, 0, 3, 2], [3, 2, 1, 0], [2, 3, 0, 1]]
+TRILL_MAX = 6       # 只用兩軌的連續單押超過這個數就換對應
+# 分解和弦（roll）：音樂只有慢速的大和弦時（例如連續重擊和弦），把和弦拆成 3 個快速連續的音，
+# 避免整段只是偶爾按一下。只在設定 roll=True 的關卡、段落強度高、距下個拍點夠遠時使用。
+ROLL_MIN_NEXT = 0.36   # 距下一個拍點至少這麼久（秒）才拆
+ROLL_SHAPES = [[0, 1, 2], [3, 2, 1], [1, 2, 3], [2, 1, 0], [0, 2, 3], [3, 1, 0]]
 
 
 def hand_of(lane):
@@ -193,13 +204,20 @@ def make_chart(notes, phase, start, end, speed, offset, tracks=None, tempos=None
     sel = [n for n in notes if start <= n[0] < end and (tracks is None or n[4] in tracks)]
     groups = group_onsets(sel)
     level = intensity(groups, sel)
+    next_gap = [((groups[i + 1][0][0] - g[0][0]) / speed if i + 1 < len(groups) else 9.9) for i, g in enumerate(groups)]
+    roll_k = 0
     out = []
     lane_busy = [-1.0] * 4  # 各軌被 Hold 佔用到的時間
     last_t, last_chord_t = -999.0, -999.0
+    last_size_t = {3: -999.0, 4: -999.0}
     last_lanes = []
+    last_shape = []
+    chord_run = 0       # 連續多押次數
+    singles = []        # 最近的單押軌道
+    perm = 0            # 目前使用的軌道對應（LANE_PERMS 索引）
     jack_side = 0
     lo, hi = 127, 0
-    for g, lv in zip(groups, level):
+    for gi, (g, lv) in enumerate(zip(groups, level)):
         t = (g[0][0] - start) / speed + offset
         gap = cfg["min_gap"] * (cfg["calm"] + (cfg["climax"] - cfg["calm"]) * lv)
         dt = t - last_t
@@ -215,18 +233,41 @@ def make_chart(notes, phase, start, end, speed, offset, tracks=None, tempos=None
         held_hands = {hand_of(l) for l in range(4) if lane_busy[l] >= t - 0.05}
 
         # 對拍（高潮段落、連續快速的和弦）：左 2 / 右 2 交替
-        if lv >= cfg["jack_level"] and len(pitches) >= 2 and dt <= gap * 2.2 and len(free) == 4:
+        if lv >= cfg["jack_level"] and len(pitches) >= 2 and dt <= gap * 2.2 and len(free) == 4 \
+                and chord_run < CHORD_RUN_MAX:
             jack_side = 1 - jack_side
             lanes = list(LEFT if jack_side == 0 else RIGHT)
+            if dt < 0.3 and set(lanes) & set(last_lanes):  # 避開剛按過的軌 → 換另一側
+                jack_side = 1 - jack_side
+                lanes = list(LEFT if jack_side == 0 else RIGHT)
             for l in lanes:
                 out.append({"t": round(t, 3), "lane": l, "len": 0.0})
-            last_t, last_lanes = t, lanes
+            last_t, last_lanes, last_shape = t, lanes, lanes
+            chord_run += 1
+            continue
+
+        # 分解和弦：慢速的大和弦 → 3 個快速連續音（方向輪替，避免重複）
+        roll_ok = cfg.get("roll") and len(pitches) >= 3 and lv >= 0.6 and next_gap[gi] >= ROLL_MIN_NEXT \
+            and len(free) == 4 and dt >= 0.25
+        if roll_ok:
+            roll_k += 1
+        if roll_ok and roll_k % 3 != 0:  # 每 3 個大和弦保留 1 個做真正的多押（三押／四押）
+            step = min(0.15, max(0.09, next_gap[gi] / 3.5))
+            shape = ROLL_SHAPES[roll_k % len(ROLL_SHAPES)]
+            if shape[0] in last_lanes:
+                shape = shape[::-1]
+            if shape[0] in last_lanes and dt < 0.3:
+                shape = [l for l in range(4) if l not in last_lanes][:1] + [l for l in shape if l not in last_lanes][:2]
+            for k, l in enumerate(shape):
+                out.append({"t": round(t + k * step, 3), "lane": l, "len": 0.0})
+            last_t, last_lanes, last_shape = t + 2 * step, [shape[-1]], []
+            chord_run = 0
             continue
 
         # 多押（段落強度夠、距上次多押夠久）
         size = 1
         if cfg["max_chord"] > 1 and len(pitches) >= 2 and lv >= cfg["chord_level"] \
-                and t - last_chord_t >= cfg["chord_every"] * (1.5 - lv):
+                and t - last_chord_t >= cfg["chord_every"] * (1.5 - lv) and chord_run < CHORD_RUN_MAX:
             # 一般為雙押，段落越強越可能三押、四押
             size = 2
             if lv >= 0.72 and len(pitches) >= 3:
@@ -234,7 +275,19 @@ def make_chart(notes, phase, start, end, speed, offset, tracks=None, tempos=None
             if lv >= 0.85 and len(pitches) >= 4:
                 size = 4
             size = min(size, cfg["max_chord"])
+            if size == 4 and t - last_size_t[4] < QUAD_EVERY:
+                size = 3
+            if size == 3 and t - last_size_t[3] < TRIPLE_EVERY:
+                size = 2
             shape = [l for l in chord_shape(size, pitches, lo, span) if l in free]
+            if size == 2 and dt < 1.0 and (shape == last_shape or set(shape) & set(last_lanes)):
+                # 連續雙押：輪替形狀，避免同一個雙押一直重複
+                k = TWO_SHAPES.index(shape) if shape in TWO_SHAPES else 0
+                for j in range(1, 5):
+                    alt = TWO_SHAPES[(k + j) % 4]
+                    if all(l in free for l in alt) and not set(alt) & set(last_lanes):
+                        shape = alt
+                        break
             if size == 3 and last_lanes and set(shape) & set(last_lanes):
                 alt = [l for l in ([0, 1, 2] if shape == [1, 2, 3] else [1, 2, 3]) if l in free]
                 if not set(alt) & set(last_lanes):
@@ -242,11 +295,19 @@ def make_chart(notes, phase, start, end, speed, offset, tracks=None, tempos=None
             if len(shape) >= 2 and not (dt < max(gap * 1.2, 0.25) and set(shape) & set(last_lanes)):
                 for l in shape:
                     out.append({"t": round(t, 3), "lane": l, "len": 0.0})
-                last_t, last_chord_t, last_lanes = t, t, shape
+                last_t, last_chord_t, last_lanes, last_shape = t, t, shape, shape
+                if len(shape) >= 3:
+                    last_size_t[len(shape)] = t
+                chord_run += 1
                 continue
 
         # 單押：依音高決定位置（低音左、高音右），再依手順修正
         want = min(3, int((top[2] - lo) / span * 4))
+        recent = singles[-TRILL_MAX:]
+        if cfg.get("vary") and len(recent) == TRILL_MAX and len(set(recent)) <= 2:
+            perm = (perm + 1) % len(LANE_PERMS)  # 同兩軌來回太久 → 換一種對應
+            singles.clear()
+        want = LANE_PERMS[perm][want]
         cand = list(free)
         fast = dt < gap * 1.6
         if fast and last_lanes:
@@ -271,6 +332,8 @@ def make_chart(notes, phase, start, end, speed, offset, tracks=None, tempos=None
         else:
             out.append({"t": round(t, 3), "lane": lane, "len": 0.0})
         last_t, last_lanes = t, [lane]
+        chord_run = 0
+        singles.append(lane)
     return out
 
 
