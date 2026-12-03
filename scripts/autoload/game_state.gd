@@ -81,6 +81,11 @@ func add_combo_tick() -> void:
 	max_combo = maxi(max_combo, combo)
 
 
+## 長條中途放開、經過半拍時斷 combo
+func break_combo() -> void:
+	combo = 0
+
+
 ## 準確率 = 總分 / (總物量 × 100)，回傳 0~1
 func accuracy() -> float:
 	if total_objects <= 0:

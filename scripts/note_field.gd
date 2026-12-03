@@ -28,11 +28,15 @@ var _font := ThemeDB.fallback_font
 ## 頭：白框＋中間橫線；身體：較寬的條紋長條；尾：白色粗橫槓（放開點）。
 ## 按住時身體發亮、尾端接近判定線（剩 0.3 秒內）會閃爍提示放開。
 func _draw_hold(n: Dictionary, x: float, y: float, y_tail: float, col: Color) -> void:
-	var holding: bool = n["holding"]
+	var holding: bool = n["holding"] and n.get("pressed", true)
+	var released: bool = n["holding"] and not n.get("pressed", true)  # 進行中但放開了
 	var top := maxf(y_tail, TOP_Y)
 	var body := Rect2(x + 40, top, LANE_W - 80, y - top)
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
-	draw_rect(body, Color(col, 0.75 if holding else 0.4))
+	var body_col := Color(col, 0.75 if holding else 0.4)
+	if released:
+		body_col = Color(0.55, 0.55, 0.6, 0.45)  # 放開中：變灰，提醒重新按住
+	draw_rect(body, body_col)
 	# 斜條紋（往下捲動，表示「持續按住」）
 	var stripe_gap := 36.0
 	var phase := fmod(song_time * 200.0, stripe_gap)
@@ -105,7 +109,7 @@ func _draw() -> void:
 		var col: Color = LANE_COLORS[n["lane"]]
 		if n["len"] > 0.0:
 			if n["holding"]:
-				holding_lanes[n["lane"]] = clampf((n["t"] + n["len"] - song_time) / n["len"], 0.0, 1.0)
+				holding_lanes[n["lane"]] = [clampf((n["t"] + n["len"] - song_time) / n["len"], 0.0, 1.0), n.get("pressed", true)]
 			_draw_hold(n, x, y, y_tail, col)
 		else:
 			draw_rect(Rect2(x + 10, y - NOTE_H / 2.0, LANE_W - 20, NOTE_H), col)
@@ -114,9 +118,14 @@ func _draw() -> void:
 	for lane in holding_lanes:
 		var x: float = left + lane * LANE_W
 		var box := Rect2(x + 6, JUDGE_Y + 12, LANE_W - 12, size.y - JUDGE_Y - 20)
-		var remain: float = holding_lanes[lane]
+		var remain: float = holding_lanes[lane][0]
+		var is_pressed: bool = holding_lanes[lane][1]
 		draw_rect(Rect2(box.position.x, box.end.y - 10, box.size.x * remain, 10), Color.WHITE)
-		draw_string(_font, Vector2(x, JUDGE_Y + 40), "HOLD", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 26, Color(1, 1, 1, 0.9))
+		if is_pressed:
+			draw_string(_font, Vector2(x, JUDGE_Y + 40), "HOLD", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 26, Color(1, 1, 1, 0.9))
+		else:
+			var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 70.0)
+			draw_string(_font, Vector2(x, JUDGE_Y + 40), "按住！", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 28, Color(1, 0.4, 0.4, 0.5 + 0.5 * blink))
 
 	if _grade_t > 0.0:
 		var c: Color = GRADE_COLORS.get(_grade, Color.WHITE)

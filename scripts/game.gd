@@ -53,7 +53,9 @@ func _ready() -> void:
 			"lane": int(n["lane"]),
 			"len": hold_len,
 			"done": false,     # 已完全結束（含 Hold 尾端）
-			"holding": false,  # Hold 頭已擊中、正在按住
+			"holding": false,  # Hold 頭已擊中、長條進行中（中途放開仍為 true，可重新按住接回）
+			"pressed": false,  # 長條進行中，此刻是否按著
+			"broken": false,   # 長條中途是否放開過
 		})
 		objects += 2 if hold_len > 0.0 else 1  # Hold 頭、尾各算一個物量
 	GameState.total_objects = objects
@@ -150,6 +152,9 @@ func _set_paused(value: bool) -> void:
 
 ## 按下某軌：只判定該軌離現在最近、還沒判定的音符；附近沒有音符則不處理（空按不扣血、不加分）
 func _hit_lane(lane: int) -> void:
+	for h in notes:
+		if h["holding"] and not h["done"] and h["lane"] == lane:
+			return  # 這一軌有長條進行中 → 重新按住接回，不判定其他音符
 	var best: Dictionary = {}
 	var best_diff := INF
 	for n in notes:
@@ -178,21 +183,29 @@ func _hit_lane(lane: int) -> void:
 	_judge(grade, timing)
 
 
-## Hold：按住期間每半拍 +1 combo；尾端撐到（容許提早放開 Good 範圍內）= Perfect；太早放開 = Bad
+## Hold（長條）：
+## - 按住期間每半拍 +1 combo；放開時經過的半拍會斷 combo
+## - 中途放開「不會」讓長條消失，重新按住即可接回
+## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ 沒放開過 Perfect、放開過 Good；結尾時沒按著 → Bad
 func _update_hold(n: Dictionary) -> void:
 	var end_time: float = n["t"] + n["len"]
 	var pressed := Input.is_action_pressed(LANE_ACTIONS[n["lane"]])
-	while pressed and n["next_tick"] < end_time - 0.05 and song_time >= n["next_tick"]:
+	n["pressed"] = pressed
+	while n["next_tick"] < end_time - 0.05 and song_time >= n["next_tick"]:
 		n["next_tick"] += n["tick"]
-		GameState.add_combo_tick()
-	if song_time >= end_time or (not pressed and song_time >= end_time - GameState.WINDOW["good"]):
+		if pressed:
+			GameState.add_combo_tick()
+		else:
+			n["broken"] = true
+			GameState.break_combo()
+	var released_near_end: bool = not pressed and song_time >= end_time - GameState.WINDOW["good"]
+	if song_time >= end_time or released_near_end:
 		n["done"] = true
 		n["holding"] = false
-		_judge("perfect")
-	elif not pressed:
-		n["done"] = true
-		n["holding"] = false
-		_judge("bad")
+		if pressed or released_near_end:
+			_judge("good" if n["broken"] else "perfect")
+		else:
+			_judge("bad")
 
 
 func _judge(grade: String, timing: String = "") -> void:
