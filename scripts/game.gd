@@ -19,7 +19,7 @@ const DEFAULT_BPM := 120.0
 # 各關遊戲背景（美術說明書：Phase 1 防火牆、Phase 2 超算機房、Phase 3 邏輯核心）
 const BACKGROUNDS := {
 	1: "res://assets/images/B1.jpeg",
-	2: "res://assets/images/B3.jpeg",
+	2: "res://assets/images/B2.jpeg",
 	3: "res://assets/images/S4.jpeg",
 }
 
