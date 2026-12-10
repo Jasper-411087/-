@@ -26,6 +26,7 @@ func _button(text: String, steps: int) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(64, 56)
+	b.focus_mode = Control.FOCUS_NONE  # 避免空白鍵觸發
 	b.add_theme_font_size_override("font_size", 32)
 	b.pressed.connect(Settings.change_speed.bind(steps))
 	return b
