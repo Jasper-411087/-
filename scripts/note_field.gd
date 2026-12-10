@@ -25,7 +25,7 @@ var _font := ThemeDB.fallback_font
 
 
 ## Hold 音符：與 Tap 明顯不同 —
-## 頭：白框＋中間橫線；身體：較寬的條紋長條；尾：白色粗橫槓（放開點）。
+## 頭：白框＋中間橫線；身體：較寬的條紋長條＋每半拍一個菱形判定點；尾：白色粗橫槓（放開點）。
 ## 按住時身體發亮、尾端接近判定線（剩 0.3 秒內）會閃爍提示放開。
 func _draw_hold(n: Dictionary, x: float, y: float, y_tail: float, col: Color) -> void:
 	var holding: bool = n["holding"] and n.get("pressed", true)
@@ -49,6 +49,17 @@ func _draw_hold(n: Dictionary, x: float, y: float, y_tail: float, col: Color) ->
 	var edge := Color(1, 1, 1, 0.9 if holding else 0.5)
 	draw_line(Vector2(body.position.x, body.position.y), Vector2(body.position.x, body.end.y), edge, 3.0)
 	draw_line(Vector2(body.end.x, body.position.y), Vector2(body.end.x, body.end.y), edge, 3.0)
+	# 中間判定點（每半拍一個）：白色菱形，通過判定線時判定
+	var cx := x + LANE_W / 2.0
+	for tt in n.get("ticks", []):
+		var ty: float = JUDGE_Y - (float(tt) - song_time) * Settings.pixels_per_sec()
+		if ty < TOP_Y or ty > JUDGE_Y + 1.0:
+			continue
+		var r := 13.0
+		var pts := PackedVector2Array([Vector2(cx, ty - r), Vector2(cx + r, ty), Vector2(cx, ty + r), Vector2(cx - r, ty)])
+		draw_colored_polygon(pts, Color.WHITE if not released else Color(0.85, 0.85, 0.9))
+		pts.append(pts[0])
+		draw_polyline(pts, col.darkened(0.3), 3.0)
 	# 尾端：白色粗橫槓（快放開時閃爍）
 	if y_tail >= TOP_Y:
 		var remain: float = n["t"] + n["len"] - song_time

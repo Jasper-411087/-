@@ -4,7 +4,7 @@ extends Control
 ## 2. 每幀：取得音樂播放時間 → 處理按鍵判定 → 逾時音符判 Miss → 更新 HUD
 ## 3. 勝敗：玩家血量 ≤ 0 立即失敗；音樂播完時 Boss 血量 ≤ 0 即通關，否則失敗
 ## 支援 Tap、Hold、多押（同一時間多個音符，含對拍、四押）。
-## Hold 按住期間每半拍 +1 combo（只加 combo，不影響分數、血量、準確率）。
+## Hold 長條上每半拍一個判定點：通過判定線時按著 = Perfect、沒按著 = Miss（計分、算物量）。
 ## 空白鍵（或 Esc）暫停；按「繼續」後倒數 3 秒才恢復（Issue #12、#13）。
 ## 音訊延遲（Settings.audio_offset_ms）會讓判定時間 = 音樂位置 − 延遲（Issue #14）。
 
@@ -51,9 +51,11 @@ func _ready() -> void:
 	var half_beat := 30.0 / float(chart.get("bpm", DEFAULT_BPM))
 	for n in chart["notes"]:
 		var hold_len := float(n.get("len", 0.0))
+		var tick := float(n.get("tick", half_beat))
+		var tick_times := _tick_times(float(n["t"]), hold_len, tick)
 		notes.append({
-			"tick": float(n.get("tick", half_beat)),  # Hold combo 間隔（半拍秒數）
-			"next_tick": 0.0,
+			"tick": tick,  # Hold 判定點間隔（半拍秒數）
+			"ticks": tick_times,  # Hold 中間判定點的時間（未判定的）
 			"t": float(n["t"]),
 			"lane": int(n["lane"]),
 			"len": hold_len,
@@ -62,7 +64,7 @@ func _ready() -> void:
 			"pressed": false,  # 長條進行中，此刻是否按著
 			"broken": false,   # 長條中途是否放開過
 		})
-		objects += 2 if hold_len > 0.0 else 1  # Hold 頭、尾各算一個物量
+		objects += (2 + tick_times.size()) if hold_len > 0.0 else 1  # Hold：頭、尾、每個判定點各算一個物量
 	GameState.total_objects = objects
 	note_field.notes = notes
 
@@ -112,6 +114,9 @@ func _process(delta: float) -> void:
 			n["done"] = true
 			_judge("miss")
 			if n["len"] > 0.0:
+				for _t in n["ticks"]:
+					_judge("miss", "", true)  # 頭沒按到 → 判定點全部 Miss
+				n["ticks"] = []
 				_judge("miss")
 
 	if GameState.is_failed():
@@ -213,7 +218,7 @@ func _hit_lane(lane: int) -> void:
 		return
 	if best["len"] > 0.0:
 		best["holding"] = true  # Hold：頭判定後持續按住
-		best["next_tick"] = best["t"] + best["tick"]
+		best["pressed"] = true
 	else:
 		best["done"] = true
 	# 按得比音符早 = FAST，晚 = LATE（Perfect 不顯示）
@@ -223,32 +228,51 @@ func _hit_lane(lane: int) -> void:
 	_judge(grade, timing)
 
 
+## Hold 中間判定點：從頭之後每半拍一個，結尾前 0.05 秒內不放（避免和尾端重疊）
+static func _tick_times(start: float, length: float, tick: float) -> Array:
+	var out := []
+	if length <= 0.0 or tick <= 0.0:
+		return out
+	var t := start + tick
+	while t < start + length - 0.05:
+		out.append(t)
+		t += tick
+	return out
+
+
 ## Hold（長條）：
-## - 按住期間每半拍 +1 combo；放開時經過的半拍會斷 combo
+## - 長條上每半拍一個判定點：通過判定線時按著 = Perfect、沒按著 = Miss（計分、扣血、算準確率）
 ## - 中途放開「不會」讓長條消失，重新按住即可接回
-## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ 沒放開過 Perfect、放開過 Good；結尾時沒按著 → Bad
+## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ Perfect；結尾時沒按著 → Bad
 func _update_hold(n: Dictionary) -> void:
 	var end_time: float = n["t"] + n["len"]
 	var pressed := Input.is_action_pressed(LANE_ACTIONS[n["lane"]])
+	var was_pressed: bool = n["pressed"]
 	n["pressed"] = pressed
-	while n["next_tick"] < end_time - 0.05 and song_time >= n["next_tick"]:
-		n["next_tick"] += n["tick"]
+	var ticks: Array = n["ticks"]
+	while not ticks.is_empty() and song_time >= ticks[0]:
+		ticks.pop_front()
 		if pressed:
-			GameState.add_combo_tick()
+			_judge("perfect", "", true)
 		else:
 			n["broken"] = true
-			GameState.break_combo()
-	var released_near_end: bool = not pressed and song_time >= end_time - GameState.WINDOW["good"]
+			_judge("miss", "", true)
+	# 「剛剛」在結尾前 Good 範圍內放開才算提早放開（早就放開的不算）
+	var released_near_end: bool = was_pressed and not pressed and song_time >= end_time - GameState.WINDOW["good"]
 	if song_time >= end_time or released_near_end:
 		n["done"] = true
 		n["holding"] = false
+		for _t in ticks:
+			_judge("perfect", "", true)  # 結尾前放開：剩下（不超過 0.11 秒內）的判定點算按到
+		ticks.clear()
 		if pressed or released_near_end:
-			_judge("good" if n["broken"] else "perfect")
+			_judge("perfect")
 		else:
 			_judge("bad")
 
 
-func _judge(grade: String, timing: String = "") -> void:
+## is_tick：Hold 中間判定點（Perfect 不播音效，避免太吵）
+func _judge(grade: String, timing: String = "", is_tick: bool = false) -> void:
 	var boss_before: int = GameState.boss_hp
 	GameState.apply_judgement(grade)
 	if GameState.boss_hp < boss_before:
@@ -256,7 +280,8 @@ func _judge(grade: String, timing: String = "") -> void:
 	elif GameState.boss_hp > boss_before:
 		boss.on_heal()
 	boss.set_broken(GameState.boss_hp <= 0)
-	Sfx.play(grade)
+	if not (is_tick and grade == "perfect"):
+		Sfx.play(grade)
 	note_field.show_grade(grade, timing)
 	_refresh_hud()
 

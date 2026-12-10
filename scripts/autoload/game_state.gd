@@ -33,7 +33,7 @@ var score: int = START_SCORE
 var combo: int = 0
 var max_combo: int = 0
 var counts := {"perfect": 0, "good": 0, "bad": 0, "miss": 0}
-var total_objects: int = 0  # 總物量（Tap 1、Hold 頭+尾 2），由 game.gd 載入譜面時設定
+var total_objects: int = 0  # 總物量（Tap 1；Hold = 頭 + 尾 + 中間每個判定點），由 game.gd 載入譜面時設定
 var cleared: bool = false   # 本局是否通關（結算畫面用）
 var story_key: String = "opening"  # 劇情畫面要播放的段落
 
@@ -73,17 +73,6 @@ func apply_judgement(grade: String) -> void:
 		max_combo = maxi(max_combo, combo)
 	else:
 		combo = 0
-
-
-## Hold 按住期間的半拍 combo（不影響分數、血量、準確率）
-func add_combo_tick() -> void:
-	combo += 1
-	max_combo = maxi(max_combo, combo)
-
-
-## 長條中途放開、經過半拍時斷 combo
-func break_combo() -> void:
-	combo = 0
 
 
 ## 準確率 = 總分 / (總物量 × 100)，回傳 0~1
