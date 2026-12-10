@@ -1,9 +1,14 @@
 extends Control
-## Boss 占位圖與動畫（程式繪製）。之後可換成 Sprite2D / AnimatedSprite2D 的正式美術。
+## Boss 立繪與動畫：使用 assets/images/K1~K3_cut.png（tools/cut_boss.py 去背），找不到圖時改用程式繪製的占位圖。
 ## 動畫：待機浮動、受擊閃白、Miss 回血時抖動、血量歸零時當機（暗化、X 眼）、通關時淡出。
 
 const SIZE := Vector2(400, 400)
 const PHASE_COLORS := {1: Color("ff6b4a"), 2: Color("9aa5b1"), 3: Color("b070ff")}
+const TEXTURES := {
+	1: "res://assets/images/K1_cut.png",
+	2: "res://assets/images/K2_cut.png",
+	3: "res://assets/images/K3_cut.png",
+}
 
 var phase := 1
 var _t := 0.0
@@ -12,6 +17,7 @@ var _shake := 0.0     # 抖動強度
 var _defeated := false
 var _broken := false  # Boss 已被擊破（血量歸零後不再回血，等音樂結束）
 var _alpha := 1.0
+var _tex: Texture2D
 
 
 func _ready() -> void:
@@ -25,6 +31,8 @@ func setup(p: int) -> void:
 	_defeated = false
 	_broken = false
 	_alpha = 1.0
+	var path: String = TEXTURES.get(p, "")
+	_tex = load(path) if path != "" and ResourceLoader.exists(path) else null
 	queue_redraw()
 
 
@@ -65,6 +73,9 @@ func _draw() -> void:
 	body.a = _alpha
 	var dark := Color(0.08, 0.08, 0.12, _alpha)
 	var glow := Color(1, 1, 0.6, _alpha)
+	if _tex:
+		_draw_texture(c, center)
+		return
 
 	match phase:
 		1:  # 外層防火牆：盾形 + 火焰紋
@@ -101,3 +112,19 @@ func _draw() -> void:
 			continue
 		draw_circle(ep, 26.0 if phase == 3 else 20.0, glow)
 		draw_circle(ep + Vector2(0, 4), 10.0, dark)
+
+
+## 立繪版：受擊時變亮、擊破（當機）時變暗並閃紅色故障條、通關時淡出
+func _draw_texture(c: Color, center: Vector2) -> void:
+	var mod := Color(1, 1, 1, _alpha)
+	if _broken:
+		mod = Color(0.45, 0.4, 0.5, _alpha)
+	mod = mod.lerp(Color(2.2, 2.2, 2.2, _alpha), _flash * 0.6)  # 大於 1 = 變亮
+	var rect := Rect2(center - SIZE / 2.0, SIZE)
+	draw_texture_rect(_tex, rect, false, mod)
+	if _broken and not _defeated:
+		# 當機：隨機的橫向故障條
+		for i in 4:
+			if randf() < 0.5:
+				var y := randf_range(rect.position.y, rect.end.y)
+				draw_rect(Rect2(rect.position.x, y, rect.size.x, randf_range(3, 10)), Color(c, 0.5 * _alpha))
