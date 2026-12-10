@@ -10,7 +10,7 @@ var _t := 0.0
 var _flash := 0.0     # 受擊閃白 0~1
 var _shake := 0.0     # 抖動強度
 var _defeated := false
-var _broken := false  # Boss 血量歸零（但音樂未結束，Miss 仍可能讓它回血）
+var _broken := false  # Boss 已被擊破（血量歸零後不再回血，等音樂結束）
 var _alpha := 1.0
 
 
