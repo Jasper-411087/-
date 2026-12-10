@@ -2,7 +2,7 @@ extends Control
 ## 遊戲畫面（規格書「遊玩流程」）：
 ## 1. 準備：載入譜面/音樂，重設數值，倒數 3 秒後播放音樂
 ## 2. 每幀：取得音樂播放時間 → 處理按鍵判定 → 逾時音符判 Miss → 更新 HUD
-## 3. 勝敗：玩家血量 ≤ 0 立即失敗；音樂播完時 Boss 血量 ≤ 0 即通關，否則失敗
+## 3. 勝敗：玩家血量 ≤ 0 立即失敗；音樂播完時 Boss 已被擊破（血量曾歸零，擊破後不再回血）即通關，否則失敗
 ## 支援 Tap、Hold、多押（同一時間多個音符，含對拍、四押）。
 ## Hold 長條上每半拍一個判定點：通過判定線時按著 = Perfect、沒按著 = Miss（計分、算物量）。
 ## 空白鍵（或 Esc）暫停；按「繼續」後倒數 3 秒才恢復（Issue #12、#13）。
@@ -39,6 +39,7 @@ var song_length := 0.0
 var running := false
 var audio_player: AudioStreamPlayer
 var audio_started := false
+var defeat_msg_t := 0.0  # 「BOSS 擊破！」提示剩餘顯示時間
 var resume_left := 0.0  # > 0：暫停後繼續的倒數中（時間與音樂都停住）
 
 
@@ -103,6 +104,7 @@ func _process(delta: float) -> void:
 		_process_resume(delta)
 		return
 	_advance_time(delta)
+	defeat_msg_t = maxf(0.0, defeat_msg_t - delta)
 
 	for n in notes:
 		if n["done"]:
@@ -274,12 +276,15 @@ func _update_hold(n: Dictionary) -> void:
 ## is_tick：Hold 中間判定點（Perfect 不播音效，避免太吵）
 func _judge(grade: String, timing: String = "", is_tick: bool = false) -> void:
 	var boss_before: int = GameState.boss_hp
+	var defeated_before: bool = GameState.boss_defeated
 	GameState.apply_judgement(grade)
 	if GameState.boss_hp < boss_before:
 		boss.on_damage()
 	elif GameState.boss_hp > boss_before:
 		boss.on_heal()
-	boss.set_broken(GameState.boss_hp <= 0)
+	boss.set_broken(GameState.boss_defeated)
+	if GameState.boss_defeated and not defeated_before:
+		defeat_msg_t = 2.0  # 剛擊破：顯示提示（之後打錯也不會復活）
 	if not (is_tick and grade == "perfect"):
 		Sfx.play(grade)
 	note_field.show_grade(grade, timing)
@@ -304,6 +309,8 @@ func _refresh_hud() -> void:
 		countdown_label.text = "%d" % ceili(-song_time)
 	elif song_time < 0.6:
 		countdown_label.text = "START!"
+	elif defeat_msg_t > 0.0:
+		countdown_label.text = "BOSS 擊破！"
 	else:
 		countdown_label.text = ""
 
