@@ -5,12 +5,15 @@ extends Control
 ## 3. 勝敗：玩家血量 ≤ 0 立即失敗；音樂播完時 Boss 血量 ≤ 0 即通關，否則失敗
 ## 支援 Tap、Hold、多押（同一時間多個音符，含對拍、四押）。
 ## Hold 按住期間每半拍 +1 combo（只加 combo，不影響分數、血量、準確率）。
+## 空白鍵（或 Esc）暫停；按「繼續」後倒數 3 秒才恢復（Issue #12、#13）。
+## 音訊延遲（Settings.audio_offset_ms）會讓判定時間 = 音樂位置 − 延遲（Issue #14）。
 
 signal finished  # 測試工具可連接此訊號以攔截場景切換
 
 const ChartLoader = preload("res://scripts/chart_loader.gd")
 const LANE_ACTIONS := ["lane_d", "lane_f", "lane_j", "lane_k"]
 const COUNTDOWN := 3.0  # 開始前倒數（秒）
+const RESUME_COUNTDOWN := 3.0  # 暫停後繼續前的倒數（秒）
 const END_DELAY := 1.5  # 沒有音檔時：最後一個音符後等待（秒）
 const DEFAULT_BPM := 120.0
 
@@ -35,10 +38,12 @@ var song_time := -COUNTDOWN
 var song_length := 0.0
 var running := false
 var audio_player: AudioStreamPlayer
+var audio_started := false
+var resume_left := 0.0  # > 0：暫停後繼續的倒數中（時間與音樂都停住）
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS  # 暫停時仍可接收 Esc
+	process_mode = Node.PROCESS_MODE_ALWAYS  # 暫停時仍可接收暫停鍵
 	var phase: int = GameState.current_phase
 	GameState.reset(phase)
 	var chart := ChartLoader.load_chart(phase)
@@ -81,7 +86,7 @@ func _ready() -> void:
 	phase_label.text = "Phase %d　%s" % [phase, GameState.PHASE_SCENES[phase]]
 	boss_name_label.text = GameState.BOSS_NAMES[phase]
 	boss.setup(phase)
-	$PauseMenu/Buttons/Resume.pressed.connect(_set_paused.bind(false))
+	$PauseMenu/Buttons/Resume.pressed.connect(_resume)
 	$PauseMenu/Buttons/Restart.pressed.connect(SceneManager.start_phase.bind(phase))
 	$PauseMenu/Buttons/Quit.pressed.connect(SceneManager.go_to.bind("menu"))
 	pause_menu.visible = false
@@ -91,6 +96,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not running or get_tree().paused:
+		return
+	if resume_left > 0.0:
+		_process_resume(delta)
 		return
 	_advance_time(delta)
 
@@ -121,24 +129,46 @@ func _process(delta: float) -> void:
 
 
 ## 推進遊戲時間：音樂播放中以音樂播放位置為準（避免與音樂漂移），否則以幀時間累加
+## 音訊延遲：音樂位置 = song_time + offset（offset 為正 → 音樂提早開始播，判定相對往後）
 func _advance_time(delta: float) -> void:
-	var prev := song_time
+	var offset := Settings.audio_offset_sec()
 	if audio_player and audio_player.playing:
-		var t := audio_player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+		var t := audio_player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency() - offset
 		song_time = maxf(song_time, t)  # 保持單調遞增
 	else:
 		song_time += delta
-	if audio_player and prev < 0.0 and song_time >= 0.0 and not audio_player.playing:
-		audio_player.play(song_time)
+	if audio_player and not audio_started and song_time + offset >= 0.0:
+		audio_started = true
+		audio_player.play(song_time + offset)
+
+
+## 暫停後繼續：倒數 3 秒，期間時間、音樂、判定都停住，只更新按鍵亮燈
+func _process_resume(delta: float) -> void:
+	resume_left -= delta
+	for i in 4:
+		note_field.lane_pressed[i] = Input.is_action_pressed(LANE_ACTIONS[i])
+	note_field.queue_redraw()
+	if resume_left <= 0.0:
+		resume_left = 0.0
+		if audio_player:
+			audio_player.stream_paused = false
+	_refresh_hud()
+
+
+## 暫停鍵用 _input 先攔截，避免空白鍵被選單按鈕當成「確認」
+func _input(event: InputEvent) -> void:
+	if not running:
+		return
+	if event.is_action_pressed("pause") and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		if get_tree().paused:
+			_resume()
+		else:
+			_set_paused(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not running:
-		return
-	if event.is_action_pressed("ui_cancel"):
-		_set_paused(not get_tree().paused)
-		return
-	if get_tree().paused:
+	if not running or get_tree().paused or resume_left > 0.0:
 		return
 	for i in 4:
 		if event.is_action_pressed(LANE_ACTIONS[i]) and not event.is_echo():
@@ -148,6 +178,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _set_paused(value: bool) -> void:
 	get_tree().paused = value
 	pause_menu.visible = value
+
+
+## 從暫停選單繼續：已開始的話先倒數 3 秒（開場倒數中暫停則直接接著原本的倒數）
+func _resume() -> void:
+	_set_paused(false)
+	if song_time > 0.0 or audio_started:
+		resume_left = RESUME_COUNTDOWN
+		if audio_player:
+			audio_player.stream_paused = true
+	_refresh_hud()
 
 
 ## 按下某軌：只判定該軌離現在最近、還沒判定的音符；附近沒有音符則不處理（空按不扣血、不加分）
@@ -233,7 +273,9 @@ func _refresh_hud() -> void:
 	var t := clampf(song_time, 0.0, song_length)
 	progress_bar.value = t
 	progress_label.text = "%s / %s" % [_fmt_time(t), _fmt_time(song_length)]
-	if song_time < 0.0:
+	if resume_left > 0.0:
+		countdown_label.text = "%d" % ceili(resume_left)
+	elif song_time < 0.0:
 		countdown_label.text = "%d" % ceili(-song_time)
 	elif song_time < 0.6:
 		countdown_label.text = "START!"
