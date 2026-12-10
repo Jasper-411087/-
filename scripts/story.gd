@@ -1,12 +1,25 @@
 extends Control
 ## 劇情過場：逐頁顯示 data/story.json 中 GameState.story_key 的段落（打字機效果）。
-## 每頁可選欄位："speaker"（標題）、"image"（背景圖路徑，例如 res://assets/images/story/opening1.png）。
+## 每頁可選欄位："speaker"（標題）、"image"（背景圖路徑，之後的頁面沿用到下次指定為止）、
+## "face"（頭像路徑；沒寫時依 speaker 自動對應 PORTRAITS，寫 "" 則不顯示）。
 ## 操作：Enter / 空白鍵 / 滑鼠左鍵 = 下一頁（打字中則先顯示全文）；Esc 或「跳過」= 略過整段。
 
 const STORY_PATH := "res://data/story.json"
 const CHARS_PER_SEC := 40.0
+# 說話者 → 頭像（依順序比對 speaker 開頭，先比對到的優先）
+const PORTRAITS := [
+	["H.S.P.I.A.（寄生狀態）", "res://assets/images/C2.jpeg"],
+	["H.S.P.I.A.", "res://assets/images/C1.jpeg"],
+	["班導", "res://assets/images/C3.jpeg"],
+	["機械狂暴巨獸", "res://assets/images/K2_cut.png"],
+	["異形主腦", "res://assets/images/K3_cut.png"],
+	["Phase 1", "res://assets/images/K1_cut.png"],
+	["Phase 2", "res://assets/images/K2_cut.png"],
+	["Phase 3", "res://assets/images/K3_cut.png"],
+]
 
 @onready var bg_image: TextureRect = $BgImage
+@onready var portrait: TextureRect = $Portrait
 @onready var speaker_label: Label = $Box/Speaker
 @onready var text_label: Label = $Box/Text
 @onready var hint_label: Label = $Box/Hint
@@ -51,8 +64,19 @@ func _show_page(i: int) -> void:
 	var img: String = p.get("image", "")
 	if img != "" and ResourceLoader.exists(img):
 		bg_image.texture = load(img)
+	var face: String = p.get("face", _portrait_for(speaker_label.text))
+	portrait.visible = face != "" and ResourceLoader.exists(face)
+	if portrait.visible:
+		portrait.texture = load(face)
 	page_label.text = "%d / %d" % [i + 1, pages.size()]
 	hint_label.visible = false
+
+
+static func _portrait_for(speaker: String) -> String:
+	for pair in PORTRAITS:
+		if speaker.begins_with(pair[0]):
+			return pair[1]
+	return ""
 
 
 func _process(delta: float) -> void:

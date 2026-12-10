@@ -23,8 +23,20 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+modulate = Color(0.75, 0.75, 0.8, 1)
 expand_mode = 1
 stretch_mode = 6
+
+[node name="Portrait" type="TextureRect" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 140.0
+offset_top = 190.0
+offset_right = 520.0
+offset_bottom = 570.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Box" type="ColorRect" parent="."]
 layout_mode = 1

@@ -16,6 +16,12 @@ const COUNTDOWN := 3.0  # 開始前倒數（秒）
 const RESUME_COUNTDOWN := 3.0  # 暫停後繼續前的倒數（秒）
 const END_DELAY := 1.5  # 沒有音檔時：最後一個音符後等待（秒）
 const DEFAULT_BPM := 120.0
+# 各關遊戲背景（美術說明書：Phase 1 防火牆、Phase 2 超算機房、Phase 3 邏輯核心）
+const BACKGROUNDS := {
+	1: "res://assets/images/B1.jpeg",
+	2: "res://assets/images/B3.jpeg",
+	3: "res://assets/images/S4.jpeg",
+}
 
 @onready var note_field: Control = $NoteField
 @onready var player_hp_bar: ProgressBar = $HUD/PlayerPanel/PlayerHP
@@ -89,6 +95,9 @@ func _ready() -> void:
 	phase_label.text = "Phase %d　%s" % [phase, GameState.PHASE_SCENES[phase]]
 	boss_name_label.text = GameState.BOSS_NAMES[phase]
 	boss.setup(phase)
+	var bg_path: String = BACKGROUNDS.get(phase, "")
+	if bg_path != "" and ResourceLoader.exists(bg_path):
+		$BgImage.texture = load(bg_path)
 	$PauseMenu/Buttons/Resume.pressed.connect(_resume)
 	$PauseMenu/Buttons/Restart.pressed.connect(SceneManager.start_phase.bind(phase))
 	$PauseMenu/Buttons/Quit.pressed.connect(SceneManager.go_to.bind("menu"))
