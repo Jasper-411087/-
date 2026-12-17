@@ -8,7 +8,7 @@ const START_SCORE := 0
 const LAST_PHASE := 3
 
 # 各關 Boss 起始血量（Phase 1/2/3）
-const BOSS_HP := {1: 200, 2: 400, 3: 750}
+const BOSS_HP := {1: 200, 2: 400, 3: 800}
 const BOSS_NAMES := {1: "異星矽基寄生體", 2: "機械狂暴巨獸", 3: "異形主腦"}
 const PHASE_SCENES := {1: "外層防火牆", 2: "超算機房", 3: "邏輯核心"}
 
