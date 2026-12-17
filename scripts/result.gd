@@ -1,6 +1,7 @@
 extends Control
 ## 結算畫面：顯示分數、準確率、各判定次數與最高連擊。
 ## 通關 → 「繼續」進入下一段劇情；失敗 → 「重新挑戰」該關。
+## 只有通關的成績會列入最佳紀錄（Issue #25）。
 
 
 func _ready() -> void:
@@ -12,6 +13,16 @@ func _ready() -> void:
 	$Stats.text = "分數　%d\n準確率　%.2f%%\n\nPerfect %d　Good %d　Bad %d　Miss %d\n最高連擊　%d" % [
 		GameState.score, GameState.accuracy() * 100.0,
 		c["perfect"], c["good"], c["bad"], c["miss"], GameState.max_combo]
+	var new_record := false
+	if GameState.cleared:
+		new_record = Settings.submit_record(phase, GameState.score, GameState.accuracy())
+	var best := Settings.get_record(phase)
+	if new_record:
+		$Stats.text += "\n\nNEW RECORD!"
+	elif not best.is_empty():
+		$Stats.text += "\n\n最佳紀錄　%d（%.2f%%）" % [best["score"], float(best["accuracy"]) * 100.0]
+	else:
+		$Stats.text += "\n\n最佳紀錄　尚無（通關後記錄）"
 	var next: Button = $Buttons/Next
 	if GameState.cleared:
 		next.text = "繼續劇情" if phase < GameState.LAST_PHASE else "觀看結局"

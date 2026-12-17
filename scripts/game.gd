@@ -183,6 +183,12 @@ func _input(event: InputEvent) -> void:
 			_set_paused(true)
 
 
+## 切換到其他視窗（失去焦點）時自動暫停，回來後由玩家按繼續（Issue #22）
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and not get_tree().paused:
+		_set_paused(true)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not running or get_tree().paused or resume_left > 0.0:
 		return
@@ -307,7 +313,7 @@ func _refresh_hud() -> void:
 	boss_hp_bar.value = GameState.boss_hp
 	boss_hp_value.text = "%d / %d" % [GameState.boss_hp, GameState.BOSS_HP[phase]]
 	score_label.text = "%d" % GameState.score
-	accuracy_label.text = "準確率 %.2f%%" % (GameState.accuracy() * 100.0)
+	accuracy_label.text = "準確率 %.2f%%" % (GameState.current_accuracy() * 100.0)
 	combo_label.text = "%d COMBO" % GameState.combo if GameState.combo > 1 else ""
 	var t := clampf(song_time, 0.0, song_length)
 	progress_bar.value = t

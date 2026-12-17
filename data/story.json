@@ -48,7 +48,7 @@
 		{"speaker": "班導", "text": "剛剛到底發生了什麼事啊……\n算了，大家路上小心，明天見！"},
 		{"text": "你收起自己開發的聲波解碼終端機，踏出校門。\n螢幕上最後跳出一行字：「H.S.P.I.A.：明天的天氣也是晴天。」\n\n——放學了。"},
 		{"speaker": "THE END", "text": "3026：放學前的解碼戰\n\n感謝遊玩！"},
-		{"speaker": "製作名單", "text": "開發團隊：丁瑋杰、黃俊智、陳長湟\n音樂：MIDI 來自 The Mutopia Project（mutopiaproject.org）\n以 FluidR3_GM 音色庫（MIT）合成"},
+		{"speaker": "製作名單", "text": "開發團隊：丁瑋杰、黃俊智、陳長湟\n音樂：MIDI 來自 The Mutopia Project（mutopiaproject.org）\n以 FluidR3_GM 音色庫（MIT）合成\n美術：AI 生成圖片，由團隊挑選、整理與後製（去背）"},
 		{"speaker": "音樂授權", "text": "巴哈《D小調觸技曲》BWV 565 — Public Domain\n維瓦第《四季・夏》第三樂章 — CC BY-SA 3.0\n貝多芬《月光奏鳴曲》第三樂章 — CC BY-SA 2.5"}
 	]
 }
