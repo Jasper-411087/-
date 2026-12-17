@@ -28,5 +28,10 @@ build() {
 want=${1:-all}
 [[ $want == all || $want == 1 ]] && build 1 assets/music_src/bach_toccata_BWV565.mid      0 120 1.0
 [[ $want == all || $want == 2 ]] && build 2 assets/music_src/vivaldi_summer_mvt3.mid      0 156 1.0
-[[ $want == all || $want == 3 ]] && build 3 assets/music_src/beethoven_moonlight_mvt3.mid 0 252 1.2
+if [[ $want == all || $want == 3 ]]; then
+	# 第三關：呈示部（0~256 秒，停在屬七和弦）直接接樂曲最後的尾聲（756 秒起：G# 八度 → 主和弦琶音），
+	# 讓音樂結束在主和弦，而不是在呈示部中間淡出
+	python3 tools/splice_midi.py assets/music_src/beethoven_moonlight_mvt3.mid "$TMP/moonlight_cut.mid" 0-256 756-end
+	build 3 "$TMP/moonlight_cut.mid" 0 305 1.2   # 305：多留 3 秒讓最後的和弦自然消失
+fi
 echo "完成。"
