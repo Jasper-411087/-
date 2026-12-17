@@ -3,7 +3,7 @@ extends Node
 ## scroll_speed：流速 3.0 ~ 20.0（顯示用數字），實際像素速度 = scroll_speed × 100 像素/秒
 ## audio_offset_ms：音訊延遲（毫秒，-300 ~ 300）。
 ##   聽到的音樂比畫面「晚」→ 調大（正數）；聽到的音樂比畫面「早」→ 調小（負數）。
-## 另外負責：F11 / Alt+Enter 切換全螢幕（Issue #24）、各關最佳紀錄（user://records.cfg，Issue #25）
+## 另外負責：各關最佳紀錄（user://records.cfg，Issue #25）
 
 signal changed
 
@@ -20,7 +20,6 @@ var audio_offset_ms := 0
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS  # 暫停中也能切換全螢幕
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		scroll_speed = clampf(float(cfg.get_value("play", "scroll_speed", scroll_speed)), SPEED_MIN, SPEED_MAX)
@@ -51,23 +50,6 @@ func _save() -> void:
 	cfg.set_value("play", "audio_offset_ms", audio_offset_ms)
 	cfg.save(PATH)
 	changed.emit()
-
-
-func _input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
-		return
-	if key.keycode == KEY_F11 or (key.alt_pressed and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER)):
-		toggle_fullscreen()
-		get_viewport().set_input_as_handled()
-
-
-func toggle_fullscreen() -> void:
-	var mode := DisplayServer.window_get_mode()
-	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 ## 讀取某關最佳紀錄：{"score": int, "accuracy": float}；沒有紀錄回傳空字典
