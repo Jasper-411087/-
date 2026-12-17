@@ -34,6 +34,7 @@ var score: int = START_SCORE
 var combo: int = 0
 var max_combo: int = 0
 var counts := {"perfect": 0, "good": 0, "bad": 0, "miss": 0}
+var judged_objects: int = 0  # 目前已判定的物量（遊玩中準確率用，Issue #23）
 var total_objects: int = 0  # 總物量（Tap 1；Hold = 頭 + 尾 + 中間每個判定點），由 game.gd 載入譜面時設定
 var cleared: bool = false   # 本局是否通關（結算畫面用）
 var boss_defeated: bool = false  # Boss 血量曾歸零（擊破後不再回血）
@@ -49,6 +50,7 @@ func reset(phase: int = current_phase) -> void:
 	combo = 0
 	max_combo = 0
 	counts = {"perfect": 0, "good": 0, "bad": 0, "miss": 0}
+	judged_objects = 0
 	cleared = false
 	boss_defeated = false
 
@@ -73,6 +75,7 @@ func apply_judgement(grade: String) -> void:
 		boss_defeated = boss_hp <= 0
 	score += SCORE_DELTA[grade]
 	counts[grade] += 1
+	judged_objects += 1
 	if grade == "perfect" or grade == "good":
 		combo += 1
 		max_combo = maxi(max_combo, combo)
@@ -85,6 +88,14 @@ func accuracy() -> float:
 	if total_objects <= 0:
 		return 0.0
 	return float(score) / float(total_objects * SCORE_DELTA["perfect"])
+
+
+## 遊玩中的即時準確率 = 總分 / (已判定物量 × 100)，還沒判定任何物件時為 1（100%）
+## 結算畫面仍用 accuracy()（以總物量計算，與規格書一致）
+func current_accuracy() -> float:
+	if judged_objects <= 0:
+		return 1.0
+	return float(score) / float(judged_objects * SCORE_DELTA["perfect"])
 
 
 ## 通關：音樂播完時 Boss 已被擊破（血量曾歸零）且玩家血量 > 0
