@@ -21,7 +21,11 @@ var lane_pressed := [false, false, false, false]
 var _grade := ""
 var _timing := ""  # "FAST" / "LATE" / ""
 var _grade_t := 0.0   # 判定文字剩餘顯示時間
-var _font := ThemeDB.fallback_font
+var _font: Font
+
+
+func _ready() -> void:
+	_font = get_theme_default_font()  # 全域主題的字型（assets/ui/theme.tres）
 
 
 ## Hold 音符：與 Tap 明顯不同 —
@@ -133,17 +137,20 @@ func _draw() -> void:
 		var is_pressed: bool = holding_lanes[lane][1]
 		draw_rect(Rect2(box.position.x, box.end.y - 10, box.size.x * remain, 10), Color.WHITE)
 		if is_pressed:
-			draw_string(_font, Vector2(x, JUDGE_Y + 40), "HOLD", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 26, Color(1, 1, 1, 0.9))
+			draw_string(_font, Vector2(x, JUDGE_Y + 40), "HOLD", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 24, Color(1, 1, 1, 0.9))
 		else:
 			var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 70.0)
-			draw_string(_font, Vector2(x, JUDGE_Y + 40), "按住！", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 28, Color(1, 0.4, 0.4, 0.5 + 0.5 * blink))
+			draw_string(_font, Vector2(x, JUDGE_Y + 40), "按住！", HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 24, Color(1, 0.4, 0.4, 0.5 + 0.5 * blink))
 
 	if _grade_t > 0.0:
 		var c: Color = GRADE_COLORS.get(_grade, Color.WHITE)
 		c.a = clampf(_grade_t / 0.25, 0.0, 1.0)
 		var rise := (0.5 - _grade_t) * 40.0
+		var outline := Color(0, 0, 0, c.a)  # 黑色描邊，任何背景上都看得清楚
+		draw_string_outline(_font, Vector2(left, JUDGE_Y - 140 - rise), _grade.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, LANE_W * LANE_COUNT, 64, 10, outline)
 		draw_string(_font, Vector2(left, JUDGE_Y - 140 - rise), _grade.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, LANE_W * LANE_COUNT, 64, c)
 		if _timing != "":
 			var tc := Color("4fd1ff") if _timing == "FAST" else Color("ff9f43")
 			tc.a = c.a
+			draw_string_outline(_font, Vector2(left, JUDGE_Y - 90 - rise), _timing, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * LANE_COUNT, 36, 8, outline)
 			draw_string(_font, Vector2(left, JUDGE_Y - 90 - rise), _timing, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * LANE_COUNT, 36, tc)

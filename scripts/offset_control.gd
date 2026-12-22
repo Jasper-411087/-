@@ -10,14 +10,14 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	var title := Label.new()
 	title.text = "音訊延遲"
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 36)
 	add_child(title)
 	add_child(_button("－10", -10))
 	add_child(_button("－1", -1))
 	_value = Label.new()
-	_value.custom_minimum_size = Vector2(130, 0)
+	_value.custom_minimum_size = Vector2(150, 0)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_value.add_theme_font_size_override("font_size", 30)
+	_value.add_theme_font_size_override("font_size", 36)
 	add_child(_value)
 	add_child(_button("＋1", 1))
 	add_child(_button("＋10", 10))

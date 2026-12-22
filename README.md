@@ -17,8 +17,11 @@ Godot 4.3（GL Compatibility）開發的直立式 4K 節奏遊戲。按鍵：D /
 ## 架構
 - `GameState`（autoload）：血量、分數、判定範圍（±70/110/135ms）、各判定數值、準確率
 - `SceneManager`（autoload）：場景切換與劇情流程（`new_game()`、`start_phase(n)`、`play_story(key)`）
-- `Sfx`（autoload）：音效（程式合成占位，可放正式音檔覆蓋）
-- `Settings`（autoload）：玩家設定（流速），存在 `user://settings.cfg`
+- `Sfx`（autoload）：音效（`assets/audio/sfx/<名稱>.ogg`，換檔即可替換；找不到時用程式合成）
+- `Settings`（autoload）：玩家設定（流速、延遲、音量）`user://settings.cfg`、最佳紀錄 `user://records.cfg`、遊戲進度 `user://progress.cfg`
+- `assets/ui/theme.tres`：全域 UI 主題；字型 `assets/fonts/main_font.tres`＝Chakra Petch（英數）＋俐方體 11 號（中文）
+  - 俐方體是像素字，含中文的文字字級請用 12 的倍數（24、36、48…）
+- `default_bus_layout.tres`：音訊匯流排 Music／SFX
 - `scripts/game.gd`：遊玩流程（倒數 3 秒、音樂時間同步、判定、勝敗檢查、HUD）
 - `scripts/note_field.gd`：繪製 4 軌與音符　`scripts/boss.gd`：Boss 占位圖與動畫
 - `scripts/story.gd`：劇情過場，文字在 `data/story.json`（可直接改；每頁可加 `"image"` 背景圖）
@@ -40,6 +43,9 @@ Godot 4.3（GL Compatibility）開發的直立式 4K 節奏遊戲。按鍵：D /
 - 切換到其他視窗時會自動暫停
 - 流速：主選單或暫停選單的「－ ＋」調整（3.0 ~ 20.0）
 - 音訊延遲：主選單或暫停選單調整（-300 ~ +300 ms）。覺得音樂比音符晚 → 往 ＋ 調；音樂比音符早 → 往 － 調
+- 音量：主選單或暫停選單分別調整音樂、音效（0 ~ 100）
+- 暫停選單可用方向鍵選擇、Enter 確認
+- 繼續遊戲：通關後自動存檔，主選單會出現「繼續遊戲」；看完結局後清除
 - 判定顯示：Good / Bad 會在下方顯示 FAST（按太早）或 LATE（按太晚）
 - Hold：長條上每半拍一個菱形判定點，通過判定線時按著 → Perfect、沒按著 → Miss（計分、扣血、算準確率）；中途放開長條不會消失（變灰、按鍵框閃「按住！」），重新按住可接回；尾端按到最後 → Perfect，結尾沒按著 → Bad
 - 劇情：Enter／空白鍵／滑鼠左鍵 下一頁，Esc 跳過
@@ -47,7 +53,6 @@ Godot 4.3（GL Compatibility）開發的直立式 4K 節奏遊戲。按鍵：D /
 
 ## 待辦
 - 實際試玩三關，手動微調自動產生的譜面
-- Boss 正式美術、劇情插圖、正式音效、字型
 
 ## 工具
 - `tools/gen_charts.sh`：產生隨機測試譜面（**會覆蓋**正式譜面，僅供測試）（Phase 1 Tap；Phase 2 加 Hold、雙/三押；Phase 3 加對拍、四押）

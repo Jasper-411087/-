@@ -1,6 +1,7 @@
 extends Control
 ## 結算畫面：顯示分數、準確率、各判定次數與最高連擊。
 ## 通關 → 「繼續」進入下一段劇情；失敗 → 「重新挑戰」該關。
+## 失敗時顯示 Boss 剩餘血量與歌曲進度；通關時存檔（主選單「繼續遊戲」用）。
 ## 只有通關的成績會列入最佳紀錄（Issue #25）。
 
 
@@ -13,8 +14,12 @@ func _ready() -> void:
 	$Stats.text = "分數　%d\n準確率　%.2f%%\n\nPerfect %d　Good %d　Bad %d　Miss %d\n最高連擊　%d" % [
 		GameState.score, GameState.accuracy() * 100.0,
 		c["perfect"], c["good"], c["bad"], c["miss"], GameState.max_combo]
+	if not GameState.cleared:
+		$Stats.text += "\nBoss 剩餘血量　%d / %d　　歌曲進度　%d%%" % [
+			GameState.boss_hp, GameState.BOSS_HP[phase], floori(GameState.song_progress * 100.0)]
 	var new_record := false
 	if GameState.cleared:
+		Settings.save_progress(GameState.next_story())
 		new_record = Settings.submit_record(phase, GameState.score, GameState.accuracy())
 	var best := Settings.get_record(phase)
 	if new_record:

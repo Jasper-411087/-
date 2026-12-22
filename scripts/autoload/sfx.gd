@@ -1,7 +1,7 @@
 extends Node
 ## 音效（Autoload: Sfx）
-## 預設用程式合成占位音效。要換正式音檔：把檔案放到 assets/audio/sfx/<名稱>.ogg（或 .wav），
-## 名稱見 NAMES，存在時會優先使用。
+## 音檔在 assets/audio/sfx/<名稱>.ogg（或 .wav），名稱見 NAMES；來源見 docs/素材來源/來源與網址.md。
+## 找不到音檔時改用程式合成的占位音效。音量由 "SFX" 匯流排控制（Settings）。
 
 const RATE := 22050
 const NAMES := ["perfect", "good", "bad", "miss", "clear", "fail"]
@@ -16,6 +16,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
+		p.bus = &"SFX"
 		add_child(p)
 		_players.append(p)
 	for n in NAMES:

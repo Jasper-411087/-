@@ -26,6 +26,7 @@ const SCORE_DELTA := {"perfect": 100, "good": 50, "bad": 10, "miss": 0}
 # 劇情：每關「之前」播放的劇情鍵；通關第 3 關後播 ending
 const STORY_BEFORE := {1: "opening", 2: "after1", 3: "after2"}
 const STORY_ENDING := "ending"
+const STORY_ORDER := ["opening", "after1", "after2", "ending"]  # 劇情先後，存檔比較進度用
 
 var current_phase: int = 1
 var player_hp: int = PLAYER_HP_MAX
@@ -38,6 +39,7 @@ var judged_objects: int = 0  # 目前已判定的物量（遊玩中準確率用�
 var total_objects: int = 0  # 總物量（Tap 1；Hold = 頭 + 尾 + 中間每個判定點），由 game.gd 載入譜面時設定
 var cleared: bool = false   # 本局是否通關（結算畫面用）
 var boss_defeated: bool = false  # Boss 血量曾歸零（擊破後不再回血）
+var song_progress: float = 0.0  # 本局結束時歌曲進行到幾成（0~1，結算畫面用）
 var story_key: String = "opening"  # 劇情畫面要播放的段落
 
 
@@ -53,6 +55,7 @@ func reset(phase: int = current_phase) -> void:
 	judged_objects = 0
 	cleared = false
 	boss_defeated = false
+	song_progress = 0.0
 
 
 ## 依秒數差決定判定；超過 Bad 視窗回傳 ""
@@ -105,3 +108,8 @@ func is_cleared() -> bool:
 
 func is_failed() -> bool:
 	return player_hp <= 0
+
+
+## 目前這關通關後要接的劇情鍵
+func next_story() -> String:
+	return STORY_BEFORE.get(current_phase + 1, STORY_ENDING)
