@@ -44,13 +44,15 @@ func story_finished(key: String) -> void:
 		if GameState.STORY_BEFORE[phase] == key:
 			start_phase(phase)
 			return
+	Settings.clear_progress()
 	go_to("menu")
 
 
 ## 結算後通關 → 下一段劇情
 func continue_after_clear() -> void:
-	var next: int = GameState.current_phase + 1
-	if next > GameState.LAST_PHASE:
-		play_story(GameState.STORY_ENDING)
-	else:
-		play_story(GameState.STORY_BEFORE[next])
+	play_story(GameState.next_story())
+
+
+## 主選單「繼續遊戲」：從存檔的那段劇情接著玩
+func continue_game() -> void:
+	play_story(Settings.get_progress())

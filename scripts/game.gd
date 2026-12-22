@@ -85,6 +85,7 @@ func _ready() -> void:
 	if audio_path != "" and ResourceLoader.exists(audio_path):
 		audio_player = AudioStreamPlayer.new()
 		audio_player.stream = load(audio_path)
+		audio_player.bus = &"Music"
 		audio_player.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(audio_player)
 		song_length = maxf(song_length, audio_player.stream.get_length())
@@ -200,6 +201,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _set_paused(value: bool) -> void:
 	get_tree().paused = value
 	pause_menu.visible = value
+	if value:
+		$PauseMenu/Buttons/Resume.grab_focus()  # 可用方向鍵選、Enter 確認
 
 
 ## 從暫停選單繼續：已開始的話先倒數 3 秒（開場倒數中暫停則直接接著原本的倒數）
@@ -340,6 +343,7 @@ func _finish() -> void:
 	if audio_player:
 		audio_player.stop()
 	GameState.cleared = GameState.is_cleared()
+	GameState.song_progress = clampf(song_time / song_length, 0.0, 1.0)
 	_refresh_hud()
 	finished.emit()
 	if not finished.get_connections().is_empty():

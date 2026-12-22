@@ -23,6 +23,10 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
+[gui]
+
+theme/custom="res://assets/ui/theme.tres"
+
 [input]
 
 lane_d={

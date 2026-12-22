@@ -25,6 +25,7 @@ func _start() -> void:
 	add_child(game)
 	game.finished.connect(func(): finished_flag = true)
 	game.set_process(false)  # 由本腳本以固定步長驅動
+	game.audio_player = null  # 不播音樂，時間才會照固定步長前進（否則會變成即時播放，很慢）
 
 
 func _process(_d: float) -> void:
