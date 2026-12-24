@@ -265,7 +265,7 @@ static func _tick_times(start: float, length: float, tick: float) -> Array:
 ## Hold（長條）：頭、中間判定點、尾端各自獨立判定，頭 Miss 不影響後面
 ## - 長條上每半拍一個判定點：通過判定線時按著 = Perfect、沒按著 = Miss（計分、扣血、算準確率）
 ## - 中途放開「不會」讓長條消失，重新按住即可接回
-## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ Perfect；結尾時沒按著 → Bad
+## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ Perfect；結尾時沒按著 → Miss
 func _update_hold(n: Dictionary) -> void:
 	var end_time: float = n["t"] + n["len"]
 	var pressed := Input.is_action_pressed(LANE_ACTIONS[n["lane"]])
