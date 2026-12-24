@@ -290,7 +290,7 @@ func _update_hold(n: Dictionary) -> void:
 		if pressed or released_near_end:
 			_judge("perfect")
 		else:
-			_judge("bad")
+			_judge("miss")
 
 
 ## is_tick：Hold 中間判定點（Perfect 不播音效，避免太吵）
