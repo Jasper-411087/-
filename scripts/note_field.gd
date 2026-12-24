@@ -72,11 +72,12 @@ func _draw_hold(n: Dictionary, x: float, y: float, y_tail: float, col: Color) ->
 			tail_col = Color(1, 1, 0.4).lerp(Color.WHITE, pulse)
 		draw_rect(Rect2(x + 14, y_tail - 9, LANE_W - 28, 18), tail_col)
 		draw_rect(Rect2(x + 14, y_tail - 9, LANE_W - 28, 18), col, false, 3.0)
-	# 頭：白框＋中間橫線（Tap 是純色長方形）
-	var head := Rect2(x + 10, y - NOTE_H / 2.0, LANE_W - 20, NOTE_H)
-	draw_rect(head, col.lerp(Color.WHITE, 0.35 * pulse) if holding else col)
-	draw_rect(head, Color.WHITE, false, 4.0)
-	draw_line(Vector2(head.position.x + 16, y), Vector2(head.end.x - 16, y), Color(1, 1, 1, 0.9), 3.0)
+	# 頭：白框＋中間橫線（Tap 是純色長方形）；頭 Miss 後不再畫出，只留身體
+	if not n.get("head_missed", false):
+		var head := Rect2(x + 10, y - NOTE_H / 2.0, LANE_W - 20, NOTE_H)
+		draw_rect(head, col.lerp(Color.WHITE, 0.35 * pulse) if holding else col)
+		draw_rect(head, Color.WHITE, false, 4.0)
+		draw_line(Vector2(head.position.x + 16, y), Vector2(head.end.x - 16, y), Color(1, 1, 1, 0.9), 3.0)
 	if holding:  # 按住中：判定線上的光暈
 		draw_rect(Rect2(x + 4, JUDGE_Y - 26, LANE_W - 8, 52), Color(col, 0.25 + 0.2 * pulse))
 
