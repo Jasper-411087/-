@@ -29,7 +29,7 @@ import sys
 PHASES = {
     1: dict(min_gap=0.25, calm=1.6, climax=0.7, max_chord=1, chord_level=2.0, chord_every=999, hold_min=999, jack_level=2.0, boss=200),
     2: dict(vary=True, min_gap=0.19, calm=1.35, climax=0.7, max_chord=3, chord_level=0.40, chord_every=0.7, hold_min=0.60, jack_level=2.0, boss=400),
-    3: dict(vary=True, min_gap=0.16, calm=0.95, climax=0.78, roll=True, max_chord=4, chord_level=0.20, chord_every=0.7, hold_min=0.55, jack_level=0.55, boss=800),
+    3: dict(vary=True, min_gap=0.16, calm=0.95, climax=0.78, roll=True, max_chord=4, chord_level=0.20, chord_every=0.7, hold_min=0.55, jack_level=0.55, boss=900),
 }
 WINDOW = 2.0  # 計算段落強度的前後視窗（秒）
 GROUP_EPS = 0.035  # 這個時間內的音視為同時（和弦）
