@@ -67,7 +67,8 @@ func _ready() -> void:
 			"lane": int(n["lane"]),
 			"len": hold_len,
 			"done": false,     # 已完全結束（含 Hold 尾端）
-			"holding": false,  # Hold 頭已擊中、長條進行中（中途放開仍為 true，可重新按住接回）
+			"holding": false,  # Hold 頭已判定（含 Miss）、長條進行中（中途放開仍為 true，可重新按住接回）
+			"head_missed": false,  # Hold 的頭是否 Miss（畫面不再畫出頭）
 			"pressed": false,  # 長條進行中，此刻是否按著
 			"broken": false,   # 長條中途是否放開過
 		})
@@ -122,14 +123,15 @@ func _process(delta: float) -> void:
 		if n["holding"]:
 			_update_hold(n)
 		elif song_time - n["t"] > GameState.WINDOW["bad"]:
-			# 超過判定範圍仍未被按下 → Miss（Hold 的頭尾都算 Miss）
-			n["done"] = true
+			# 超過判定範圍仍未被按下 → Miss
 			_judge("miss")
 			if n["len"] > 0.0:
-				for _t in n["ticks"]:
-					_judge("miss", "", true)  # 頭沒按到 → 判定點全部 Miss
-				n["ticks"] = []
-				_judge("miss")
+				# Hold 只有開頭算 Miss；長條繼續進行，中間判定點與尾端各自判定（Issue #30）
+				n["head_missed"] = true
+				n["holding"] = true
+				_update_hold(n)
+			else:
+				n["done"] = true
 
 	if GameState.is_failed():
 		_finish()
@@ -260,7 +262,7 @@ static func _tick_times(start: float, length: float, tick: float) -> Array:
 	return out
 
 
-## Hold（長條）：
+## Hold（長條）：頭、中間判定點、尾端各自獨立判定，頭 Miss 不影響後面
 ## - 長條上每半拍一個判定點：通過判定線時按著 = Perfect、沒按著 = Miss（計分、扣血、算準確率）
 ## - 中途放開「不會」讓長條消失，重新按住即可接回
 ## - 尾端：按到最後（或在結尾前 Good 範圍內放開）→ Perfect；結尾時沒按著 → Bad
